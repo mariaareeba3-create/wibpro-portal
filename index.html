@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Wibpro Academy | Login</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .login-box { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 320px; text-align: center; border-top: 6px solid #003366; }
+        h2 { color: #003366; margin-bottom: 20px; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: #003366; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="login-box">
+        <h2>Wibpro Portal</h2>
+        <input type="text" id="u" placeholder="Username">
+        <input type="password" id="p" placeholder="Password">
+        <button onclick="login()">Login</button>
+    </div>
+
+<script>
+    // Set up students on load
+    (function init() {
+        const students = [
+            { username: "Moid", password: "m23" }, { username: "Misbha", password: "1m3" },
+            { username: "Farooq", password: "12F" }, { username: "Sohail", password: "1E3" },
+            { username: "Saad", password: "saad3" }, { username: "Ikram", password: "1i3" },
+            { username: "Mansa", password: "1m23" }, { username: "Mamtha", password: "1m234" },
+            { username: "Yonous", password: "wibpro26" },{ username: "Zuhair", password: "wibpro2Z" },
+            { username: "Pavani", password: "wibpro23" },{ username: "Sudeep", password: "swib26" }
+        ];
+        localStorage.setItem('wib_students', JSON.stringify(students));
+    })();
+
+    function login() {
+        const user = document.getElementById('u').value.trim();
+        const pass = document.getElementById('p').value.trim();
+
+        // Admin Master Login
+        if (user.toLowerCase() === "faisal" && pass === "wibpro14") {
+            localStorage.setItem('wib_userRole', 'admin');
+            localStorage.setItem('wib_userName', 'Faisal (Admin)');
+            window.location.href = "dashboard.html";
+            return;
+        }
+
+        // Student Login
+        const students = JSON.parse(localStorage.getItem('wib_students'));
+        const found = students.find(s => s.username.toLowerCase() === user.toLowerCase() && s.password === pass);
+
+        if (found) {
+            localStorage.setItem('wib_userRole', 'student');
+            localStorage.setItem('wib_userName', found.username);
+            window.location.href = "dashboard.html";
+        } else {
+            alert("Invalid Login Credentials!");
+        }
+        document.getElementById('result-display').className = cardTheme;
+    document.getElementById('status-text').innerText = status;
+    document.getElementById('feedback-text').innerText = message;
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wibpro Exam Engine</title>
+    <style>
+        :root {
+            --primary-blue: #003366;
+            --accent-red: #dc3545;
+            --bg-gray: #f4f7f6;
+            --success-green: #28a745;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg-gray); margin: 0; padding: 20px; }
+        .header { 
+            background: var(--primary-blue); color: white; padding: 15px 20px; 
+            display: flex; justify-content: space-between; align-items: center; border-radius: 8px 8px 0 0;
+        }
+        #timer { color: #ffeb3b; font-weight: bold; font-size: 20px; }
+        .card { background: white; padding: 30px; border-radius: 0 0 8px 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        h3#qText { margin-top: 0; color: #333; line-height: 1.5; min-height: 50px; }
+        .option { 
+            padding: 15px; margin: 10px 0; border: 2px solid #eee; border-radius: 8px; 
+            cursor: pointer; transition: 0.2s; font-weight: 500;
+        }
+        .option.selected { background: var(--primary-blue); color: white; border-color: var(--primary-blue); }
+        
+        /* Review Colors */
+        .option.correct { background: var(--success-green) !important; color: white !important; border-color: var(--success-green) !important; }
+        .option.wrong { background: var(--accent-red) !important; color: white !important; border-color: var(--accent-red) !important; }
+        
+        .btns { display: flex; justify-content: space-between; margin-top: 25px; }
+        button { 
+            padding: 12px 25px; border: none; border-radius: 6px; cursor: pointer; 
+            color: white; font-weight: bold; transition: 0.3s;
+        }
+        #prevBtn { background: #6c757d; }
+        #nextBtn { background: var(--primary-blue); }
+        #submitBtn { background: var(--accent-red); }
+        #exitBtn { background: #333; display: none; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div id="qCount">Loading...</div>
+    <div id="timer">180:00</div>
+</div>
+
+<div class="card">
+    <h3 id="qText">Loading Database...</h3>
+    <div id="opts"></div>
+    <div id="explanation" style="margin-top:20px; padding:15px; background:#e9ecef; border-radius:8px; display:none;"></div>
+</div>
+
+<div class="btns">
+    <button id="prevBtn" onclick="changeQ(-1)">Previous</button>
+    <button id="nextBtn" onclick="changeQ(1)">Save & Next</button>
+    <button id="submitBtn" onclick="submit()">Submit Test</button>
+    <button id="exitBtn" onclick="window.location.href='dashboard.html'">Exit Review</button>
+</div>
+
+<!-- Ensure these files are in the same folder -->
+<script src="question.js"></script>
+
+<script>
+    let questions = [], cur = 0, answers = {}, time = 180 * 60;
+    let isReviewMode = false;
+    let timerInterval;
+
+    window.onload = function() {
+        if (typeof examQuestions !== 'undefined') {
+            const startIdx = parseInt(localStorage.getItem('wib_test_start')) || 0;
+            
+            // Fixed slice logic for your 1,600 questions
+            let mathStart = startIdx;
+            let phyStart = 800 + (startIdx / 4); 
+            let chemStart = 1200 + (startIdx / 4);
+
+            questions = [
+                ...examQuestions.slice(mathStart, mathStart + 80),
+                ...examQuestions.slice(phyStart, phyStart + 40),
+                ...examQuestions.slice(chemStart, chemStart + 40)
+            ];
+
+            render();
+            startTimer();
+        } else {
+            document.getElementById('qText').innerText = "Error: question.js not found.";
+        }
+    };
+
+    function render() {
+        const q = questions[cur];
+        if (!q) return;
+
+        let sub = (cur < 80) ? "Mathematics" : (cur < 120 ? "Physics" : "Chemistry");
+        document.getElementById('qCount').innerText = `${sub} | Q${cur + 1} of 160`;
+        
+        // FIX: Specifically matching the key from your JSON image
+        document.getElementById('qText').innerText = q.question || q.q || "Text Missing";
+
+        const choices = q.options || q.opts || [];
+        // Support for both letter answers (A, B, C, D) and numbers (0, 1, 2, 3)
+        const map = { "A": 0, "B": 1, "C": 2, "D": 3 };
+        let correctNum = (typeof q.answer === 'string') ? map[q.answer.toUpperCase()] : q.answer;
+
+        document.getElementById('opts').innerHTML = choices.map((o, i) => {
+            let className = "option";
+            if (isReviewMode) {
+                if (i === correctNum) className += " correct";
+                else if (answers[cur] === i && i !== correctNum) className += " wrong";
+            } else {
+                if (answers[cur] === i) className += " selected";
+            }
+
+            return `<div class="${className}" ${isReviewMode ? '' : `onclick="pick(${i})"`}>
+                ${String.fromCharCode(65+i)}. ${o}
+            </div>`;
+        }).join('');
+
+        const expDiv = document.getElementById('explanation');
+        if (isReviewMode && q.explanation) {
+            expDiv.style.display = "block";
+            expDiv.innerHTML = `<strong>Explanation:</strong> ${q.explanation}`;
+        } else {
+            expDiv.style.display = "none";
+        }
+
+        document.getElementById('prevBtn').disabled = (cur === 0);
+        document.getElementById('nextBtn').disabled = (cur === questions.length - 1 && !isReviewMode);
+    }
+
+    function pick(i) {
+        if (isReviewMode) return;
+        answers[cur] = i;
+        render();
+    }
+
+    function changeQ(dir) {
+        if (cur + dir >= 0 && cur + dir < questions.length) {
+            cur += dir;
+            render();
+        }
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            time--;
+            let m = Math.floor(time / 60), s = time % 60;
+            document.getElementById('timer').innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+            if (time <= 0) submit(true);
+        }, 1000);
+    }
+
+    function submit(auto = false) {
+        if (!auto && !confirm("Finish and submit your test?")) return;
+        clearInterval(timerInterval);
+
+        let score = 0;
+        const map = { "A": 0, "B": 1, "C": 2, "D": 3 };
+
+        questions.forEach((q, i) => {
+            let correctNum = (typeof q.answer === 'string') ? map[q.answer.toUpperCase()] : q.answer;
+            if (answers[i] === correctNum) score++;
+        });
+
+        // Save result for Admin (Faisal)
+        let results = JSON.parse(localStorage.getItem('wib_exam_results') || '[]');
+        results.push({
+            studentName: localStorage.getItem('wib_userName') || 'Student',
+            testName: localStorage.getItem('wib_active_test_name') || 'EAPCET Mock',
+            score: score,
+            total: 160,
+            date: new Date().toLocaleString()
+        });
+        localStorage.setItem('wib_exam_results', JSON.stringify(results));
+
+        alert(`Test Submitted! Score: ${score}/160. You can now review your answers.`);
+        
+        isReviewMode = true;
+        document.getElementById('submitBtn').style.display = "none";
+        document.getElementById('exitBtn').style.display = "block";
+        document.getElementById('timer').innerText = "REVIEWING";
+        cur = 0;
+        render();
+    }
+</script>
+</body>
+</html>
